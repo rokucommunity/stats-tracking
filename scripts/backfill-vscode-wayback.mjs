@@ -2,13 +2,16 @@
 // of its Marketplace page. Safe to re-run; it skips dates that already have a snapshot.
 //
 // Usage: node scripts/backfill-vscode-wayback.mjs
+import http from 'node:http';
+import https from 'node:https';
+import zlib from 'node:zlib';
 import { loadExtensions, loadSnapshots, saveSnapshots } from './vscode-common.mjs';
 
 for (const extensionId of loadExtensions()) {
     const pageUrl = `marketplace.visualstudio.com/items?itemName=${extensionId}`;
     // one capture per day at most
     const cdxUrl = `http://web.archive.org/cdx/search/cdx?url=${encodeURIComponent(pageUrl)}&output=json&filter=statuscode:200&collapse=timestamp:8&fl=timestamp`;
-    const rows = await (await fetch(cdxUrl)).json();
+    const rows = await (await plainGet(cdxUrl)).json();
     const timestamps = rows.slice(1).map(r => r[0]);
     console.log(`[${extensionId}] ${timestamps.length} archived captures`);
 
@@ -41,7 +44,7 @@ for (const extensionId of loadExtensions()) {
 
 async function fetchWithBackoff(url) {
     for (let attempt = 1; ; attempt++) {
-        const res = await fetch(url, { headers: { 'user-agent': 'rokucommunity-stats-tracking' } });
+        const res = await plainGet(url);
         if (res.status !== 429 || attempt >= 5) {
             return res;
         }
@@ -49,6 +52,34 @@ async function fetchWithBackoff(url) {
         console.warn(`  rate-limited by the Wayback Machine, waiting ${wait / 1000}s`);
         await sleep(wait);
     }
+}
+
+/**
+ * GET with only minimal headers. The Wayback Machine answers Node's built-in fetch() (which adds browser-style
+ * sec-fetch/accept-language headers) with 429s, but serves the same URL fine to a plain client like curl.
+ * Follows redirects and un-gzips the body.
+ */
+function plainGet(url, redirects = 5) {
+    return new Promise((resolve, reject) => {
+        const client = url.startsWith('https:') ? https : http;
+        const req = client.get(url, { headers: { 'user-agent': 'rokucommunity-stats-tracking', 'accept-encoding': 'gzip' } }, res => {
+            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirects > 0) {
+                res.resume();
+                resolve(plainGet(new URL(res.headers.location, url).toString(), redirects - 1));
+                return;
+            }
+            const stream = res.headers['content-encoding'] === 'gzip' ? res.pipe(zlib.createGunzip()) : res;
+            const chunks = [];
+            stream.on('data', c => chunks.push(c));
+            stream.on('end', () => {
+                const body = Buffer.concat(chunks).toString('utf8');
+                resolve({ status: res.statusCode, text: async () => body, json: async () => JSON.parse(body) });
+            });
+            stream.on('error', reject);
+        });
+        req.on('error', reject);
+        req.setTimeout(60_000, () => req.destroy(new Error('timed out')));
+    });
 }
 
 function sleep(ms) {

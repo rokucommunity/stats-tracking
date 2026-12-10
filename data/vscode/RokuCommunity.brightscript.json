@@ -1,6 +1,114 @@
 {
   "extension": "RokuCommunity.brightscript",
   "snapshots": {
+    "2020-11-29": {
+      "installs": 7957,
+      "source": "wayback"
+    },
+    "2021-09-21": {
+      "installs": 14583,
+      "source": "wayback"
+    },
+    "2022-01-21": {
+      "installs": 18894,
+      "source": "wayback"
+    },
+    "2022-07-05": {
+      "installs": 23060,
+      "source": "wayback"
+    },
+    "2023-03-06": {
+      "installs": 29895,
+      "source": "wayback"
+    },
+    "2023-03-20": {
+      "installs": 30377,
+      "source": "wayback"
+    },
+    "2023-04-16": {
+      "installs": 31196,
+      "source": "wayback"
+    },
+    "2023-06-04": {
+      "installs": 32695,
+      "source": "wayback"
+    },
+    "2023-06-23": {
+      "installs": 33292,
+      "source": "wayback"
+    },
+    "2023-09-04": {
+      "installs": 35187,
+      "source": "wayback"
+    },
+    "2023-10-13": {
+      "installs": 36307,
+      "source": "wayback"
+    },
+    "2023-12-05": {
+      "installs": 37754,
+      "source": "wayback"
+    },
+    "2024-07-17": {
+      "installs": 44176,
+      "source": "wayback"
+    },
+    "2024-12-04": {
+      "installs": 47869,
+      "source": "wayback"
+    },
+    "2025-03-16": {
+      "installs": 50696,
+      "source": "wayback"
+    },
+    "2025-03-21": {
+      "installs": 50837,
+      "source": "wayback"
+    },
+    "2025-07-07": {
+      "installs": 53357,
+      "source": "wayback"
+    },
+    "2025-08-28": {
+      "installs": 54313,
+      "source": "wayback"
+    },
+    "2025-12-05": {
+      "installs": 56338,
+      "source": "wayback"
+    },
+    "2025-12-09": {
+      "installs": 56429,
+      "source": "wayback"
+    },
+    "2026-01-14": {
+      "installs": 57163,
+      "source": "wayback"
+    },
+    "2026-03-13": {
+      "installs": 58203,
+      "source": "wayback"
+    },
+    "2026-03-16": {
+      "installs": 58270,
+      "source": "wayback"
+    },
+    "2026-04-26": {
+      "installs": 59018,
+      "source": "wayback"
+    },
+    "2026-05-18": {
+      "installs": 59392,
+      "source": "wayback"
+    },
+    "2026-09-23": {
+      "installs": 61275,
+      "source": "wayback"
+    },
+    "2026-10-26": {
+      "installs": 61751,
+      "source": "wayback"
+    },
     "2026-12-10": {
       "installs": 62581,
       "updateCount": 551334,
