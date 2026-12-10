@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RokuCommunity download stats</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="data.js"></script>
+    <style>
+        :root {
+            --bg: #f6f7f9;
+            --card: #ffffff;
+            --text: #1d2330;
+            --muted: #667085;
+            --border: #e4e7ec;
+            --accent: #6c2bd9;
+            --up: #12805c;
+            --down: #c0362c;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            font-size: 14px;
+        }
+        main { max-width: 1280px; margin: 0 auto; padding: 24px; }
+        h1 { font-size: 22px; margin: 0 0 4px; }
+        h2 { font-size: 16px; margin: 0 0 12px; }
+        .sub { color: var(--muted); margin: 0 0 20px; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .card, section { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+        section { margin-bottom: 16px; }
+        .card .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+        .card .value { font-size: 26px; font-weight: 650; margin-top: 4px; font-variant-numeric: tabular-nums; }
+        .card .delta { font-size: 12px; margin-top: 2px; }
+        .up { color: var(--up); }
+        .down { color: var(--down); }
+        .controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 12px; }
+        .controls label { color: var(--muted); }
+        select, input[type=date], button {
+            font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff; color: var(--text);
+        }
+        button { cursor: pointer; }
+        button:hover { border-color: var(--accent); }
+        .pkgs { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 12px; }
+        .pkgs label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: var(--text); }
+        .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+        .chart-wrap { position: relative; height: 440px; }
+        .chart-wrap.small { height: 300px; }
+        table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+        th, td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+        th:first-child, td:first-child { text-align: left; }
+        th { color: var(--muted); font-weight: 600; font-size: 12px; cursor: pointer; user-select: none; }
+        tbody tr:hover { background: #fafafb; }
+        .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+        .table-scroll { overflow-x: auto; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>RokuCommunity download stats</h1>
+    <p class="sub" id="subtitle"></p>
+
+    <div class="cards" id="cards"></div>
+
+    <section>
+        <h2>npm downloads over time</h2>
+        <div class="controls">
+            <label>Interval
+                <select id="interval">
+                    <option value="week">Weekly</option>
+                    <option value="month">Monthly</option>
+                    <option value="day">Daily</option>
+                </select>
+            </label>
+            <label>View
+                <select id="mode">
+                    <option value="stacked">Stacked (all packages)</option>
+                    <option value="lines">One line per package</option>
+                    <option value="total">Total only</option>
+                </select>
+            </label>
+            <label>Scale
+                <select id="scale">
+                    <option value="linear">Linear</option>
+                    <option value="logarithmic">Log</option>
+                </select>
+            </label>
+            <label>Range
+                <select id="range">
+                    <option value="all">All time</option>
+                    <option value="3y">Last 3 years</option>
+                    <option value="1y" selected>Last 12 months</option>
+                    <option value="6m">Last 6 months</option>
+                    <option value="custom">Custom…</option>
+                </select>
+            </label>
+            <span id="custom-range" hidden>
+                <input type="date" id="from"> to <input type="date" id="to">
+            </span>
+        </div>
+        <div>
+            <button id="all">Select all</button>
+            <button id="none">Select none</button>
+        </div>
+        <div class="pkgs" id="pkgs"></div>
+        <div class="chart-wrap"><canvas id="npm-chart"></canvas></div>
+        <p class="note">The last week or month is left off until it's complete. Dashed lines mark the events in events.json.</p>
+    </section>
+
+    <section id="events-section" hidden>
+        <h2>Around events (selected packages)</h2>
+        <div class="table-scroll"><table id="events-table"></table></div>
+        <p class="note">Compares total downloads for the 28 days before each event with the 28 days starting on it, and with the same 28 days a year earlier.</p>
+    </section>
+
+    <section>
+        <h2>Per package</h2>
+        <div class="table-scroll"><table id="pkg-table"></table></div>
+        <p class="note">"30d" is the 30 days ending on the latest day of data. Click a column header to sort.</p>
+    </section>
+
+    <section id="vscode-section" hidden>
+        <h2>VS Code extension installs (running total)</h2>
+        <div class="chart-wrap small"><canvas id="vscode-chart"></canvas></div>
+        <p class="note">The Marketplace only publishes a running total. Points before tracking began come from Wayback Machine captures of the extension page; after that there's one point per scheduled run.</p>
+    </section>
+</main>
+
+<script>
+(() => {
+    const S = window.STATS;
+    if (!S) {
+        document.querySelector('main').innerHTML = '<p>No data.js found. Run <code>npm run update</code>.</p>';
+        return;
+    }
+
+    const PALETTE = [
+        '#6c2bd9', '#e0457b', '#f08c00', '#2f9e44', '#1c7ed6', '#ae3ec9', '#0ca678', '#f03e3e', '#5c7cfa', '#fab005',
+        '#15aabf', '#d6336c', '#82c91e', '#7048e8', '#fd7e14', '#495057', '#e64980', '#20c997', '#4263eb', '#a61e4d'
+    ];
+    const fmt = n => n.toLocaleString('en-US');
+    const pct = (a, b) => b > 0 ? (a - b) / b * 100 : null;
+    const pctHtml = p => p === null ? '<span>–</span>' : `<span class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '+' : ''}${p.toFixed(1)}%</span>`;
+
+    const addDays = (date, n) => {
+        const d = new Date(date + 'T00:00:00Z');
+        d.setUTCDate(d.getUTCDate() + n);
+        return d.toISOString().slice(0, 10);
+    };
+    const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000);
+
+    // one shared day axis across every package
+    const firstDay = S.npm.reduce((m, p) => p.start < m ? p.start : m, '9999-12-31');
+    const lastDay = S.npm.reduce((m, p) => {
+        const end = addDays(p.start, p.counts.length - 1);
+        return end > m ? end : m;
+    }, '0000-01-01');
+    const totalDays = daysBetween(firstDay, lastDay) + 1;
+    const dayLabels = Array.from({ length: totalDays }, (_, i) => addDays(firstDay, i));
+    const pkgs = S.npm.map((p, i) => {
+        const series = new Array(totalDays).fill(0);
+        const offset = daysBetween(firstDay, p.start);
+        p.counts.forEach((c, j) => { series[offset + j] = c; });
+        return { name: p.name, color: PALETTE[i % PALETTE.length], series };
+    });
+    const indexOf = date => daysBetween(firstDay, date);
+    const sumRange = (series, from, to) => {
+        let s = 0;
+        for (let i = Math.max(0, indexOf(from)); i <= Math.min(totalDays - 1, indexOf(to)); i++) {
+            s += series[i];
+        }
+        return s;
+    };
+
+    document.getElementById('subtitle').textContent =
+        `${pkgs.length} npm packages, data through ${lastDay} (UTC). Updated ${new Date(S.generatedAt).toLocaleString()}.`;
+
+    // ---- state ----
+    const selected = new Set(pkgs.map(p => p.name));
+    const $ = id => document.getElementById(id);
+
+    // ---- package checkboxes ----
+    const pkgBox = $('pkgs');
+    for (const p of pkgs) {
+        const label = document.createElement('label');
+        label.innerHTML = `<input type="checkbox" checked><span class="swatch" style="background:${p.color}"></span>${p.name}`;
+        label.querySelector('input').addEventListener('change', e => {
+            e.target.checked ? selected.add(p.name) : selected.delete(p.name);
+            render();
+        });
+        pkgBox.appendChild(label);
+    }
+    const setAll = on => {
+        pkgBox.querySelectorAll('input').forEach(i => { i.checked = on; });
+        pkgs.forEach(p => on ? selected.add(p.name) : selected.delete(p.name));
+        render();
+    };
+    $('all').onclick = () => setAll(true);
+    $('none').onclick = () => setAll(false);
+
+    // ---- summary cards ----
+    const last30From = addDays(lastDay, -29);
+    const prev30From = addDays(lastDay, -59), prev30To = addDays(lastDay, -30);
+    const yoyFrom = addDays(last30From, -365), yoyTo = addDays(lastDay, -365);
+    const all = pkgs.map(p => p.series);
+    const sumAll = (from, to) => all.reduce((s, series) => s + sumRange(series, from, to), 0);
+    const last30 = sumAll(last30From, lastDay), prev30 = sumAll(prev30From, prev30To), yoy30 = sumAll(yoyFrom, yoyTo);
+    const allTime = sumAll(firstDay, lastDay);
+    const ytdFrom = lastDay.slice(0, 4) + '-01-01';
+    const ytd = sumAll(ytdFrom, lastDay), ytdPrev = sumAll(addDays(ytdFrom, -365), addDays(lastDay, -365));
+    const cards = [
+        ['npm downloads, last 30 days', fmt(last30), `${pctHtml(pct(last30, prev30))} vs prior 30 days · ${pctHtml(pct(last30, yoy30))} vs a year ago`],
+        [`npm downloads, ${lastDay.slice(0, 4)} to date`, fmt(ytd), `${pctHtml(pct(ytd, ytdPrev))} vs same period last year`],
+        ['npm downloads, all time', fmt(allTime), `since ${firstDay}`]
+    ];
+    for (const ext of S.vscode) {
+        const snaps = ext.snapshots;
+        if (snaps.length === 0) continue;
+        const [date, installs] = snaps[snaps.length - 1];
+        const yearAgo = snaps.filter(s => s[0] <= addDays(date, -365)).pop();
+        const delta = yearAgo ? `+${fmt(installs - yearAgo[1])} since ${yearAgo[0]}` : `as of ${date}`;
+        cards.push([`VS Code installs (${ext.extension})`, fmt(installs), delta]);
+    }
+    $('cards').innerHTML = cards.map(([l, v, d]) =>
+        `<div class="card"><div class="label">${l}</div><div class="value">${v}</div><div class="delta">${d}</div></div>`).join('');
+
+    // ---- bucketing ----
+    function bucketKey(date, interval) {
+        if (interval === 'day') return date;
+        if (interval === 'month') return date.slice(0, 7);
+        // weeks start on Monday
+        const d = new Date(date + 'T00:00:00Z');
+        const dow = (d.getUTCDay() + 6) % 7;
+        return addDays(date, -dow);
+    }
+    function bucketComplete(key, interval) {
+        if (interval === 'day') return true;
+        if (interval === 'month') return addDays(lastDay, 1).slice(0, 7) !== key;
+        return addDays(key, 6) <= lastDay;
+    }
+    function rangeBounds() {
+        const r = $('range').value;
+        $('custom-range').hidden = r !== 'custom';
+        if (r === 'custom') {
+            return [$('from').value || firstDay, $('to').value || lastDay];
+        }
+        const back = { all: null, '3y': 365 * 3, '1y': 365, '6m': 182 }[r];
+        return [back ? addDays(lastDay, -back) : firstDay, lastDay];
+    }
+
+    // ---- event marker plugin: dashed vertical line + label for each event in range ----
+    const eventPlugin = {
+        id: 'events',
+        afterDatasetsDraw(chart) {
+            const { ctx, chartArea, scales } = chart;
+            const keys = chart.$bucketKeys || [];
+            const interval = chart.$interval;
+            for (const ev of S.events) {
+                const idx = keys.indexOf(bucketKey(ev.date, interval));
+                if (idx === -1) continue;
+                const x = scales.x.getPixelForValue(idx);
+                ctx.save();
+                ctx.strokeStyle = ev.color || '#c0362c';
+                ctx.setLineDash([5, 4]);
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(x, chartArea.top);
+                ctx.lineTo(x, chartArea.bottom);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle = ev.color || '#c0362c';
+                ctx.font = '600 11px system-ui, sans-serif';
+                ctx.textAlign = x > chartArea.right - 120 ? 'right' : 'left';
+                ctx.fillText(ev.label, x + (ctx.textAlign === 'right' ? -4 : 4), chartArea.top + 12);
+                ctx.restore();
+            }
+        }
+    };
+
+    let npmChart;
+    function renderChart() {
+        const interval = $('interval').value, mode = $('mode').value, scale = $('scale').value;
+        const [from, to] = rangeBounds();
+        const keys = [], keyIndex = new Map();
+        for (let i = Math.max(0, indexOf(from)); i <= Math.min(totalDays - 1, indexOf(to)); i++) {
+            const k = bucketKey(dayLabels[i], interval);
+            if (!keyIndex.has(k)) {
+                keyIndex.set(k, keys.length);
+                keys.push(k);
+            }
+        }
+        // drop a trailing partial bucket so the line doesn't dive at the end
+        if (keys.length > 1 && !bucketComplete(keys[keys.length - 1], interval)) {
+            keyIndex.delete(keys.pop());
+        }
+        const bucketed = p => {
+            const out = new Array(keys.length).fill(0);
+            for (let i = Math.max(0, indexOf(from)); i <= Math.min(totalDays - 1, indexOf(to)); i++) {
+                const k = keyIndex.get(bucketKey(dayLabels[i], interval));
+                if (k !== undefined) out[k] += p.series[i];
+            }
+            return out;
+        };
+        const active = pkgs.filter(p => selected.has(p.name));
+        let datasets;
+        if (mode === 'total') {
+            const total = new Array(keys.length).fill(0);
+            active.forEach(p => bucketed(p).forEach((v, i) => { total[i] += v; }));
+            datasets = [{ label: 'Total', data: total, borderColor: '#6c2bd9', backgroundColor: 'rgba(108,43,217,.15)', fill: true, pointRadius: 0, tension: .2, borderWidth: 2 }];
+        } else {
+            datasets = active.map(p => ({
+                label: p.name,
+                data: bucketed(p).map(v => scale === 'logarithmic' && v === 0 ? null : v),
+                borderColor: p.color,
+                backgroundColor: mode === 'stacked' ? p.color + 'cc' : p.color,
+                fill: mode === 'stacked',
+                pointRadius: 0,
+                borderWidth: mode === 'stacked' ? 1 : 2,
+                tension: .2
+            }));
+        }
+        const stacked = mode === 'stacked' && scale === 'linear';
+        const config = {
+            type: 'line',
+            data: { labels: keys, datasets },
+            options: {
+                animation: false,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                scales: {
+                    x: { ticks: { maxTicksLimit: 14, autoSkip: true } },
+                    y: { type: scale, stacked, beginAtZero: scale === 'linear', ticks: { callback: v => fmt(v) } }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        itemSort: (a, b) => b.raw - a.raw,
+                        callbacks: {
+                            title: items => {
+                                const k = items[0].label;
+                                return interval === 'week' ? `Week of ${k}` : k;
+                            },
+                            label: item => `${item.dataset.label}: ${fmt(item.raw ?? 0)}`,
+                            footer: items => items.length > 1 ? `Total: ${fmt(items.reduce((s, i) => s + (i.raw ?? 0), 0))}` : ''
+                        }
+                    }
+                }
+            },
+            plugins: [eventPlugin]
+        };
+        if (npmChart) npmChart.destroy();
+        npmChart = new Chart($('npm-chart'), config);
+        npmChart.$bucketKeys = keys;
+        npmChart.$interval = interval;
+        npmChart.draw();
+    }
+
+    function renderEvents() {
+        const section = $('events-section');
+        if (S.events.length === 0) { section.hidden = true; return; }
+        section.hidden = false;
+        const active = pkgs.filter(p => selected.has(p.name));
+        const sum = (from, to) => active.reduce((s, p) => s + sumRange(p.series, from, to), 0);
+        const rows = S.events.map(ev => {
+            const before = sum(addDays(ev.date, -28), addDays(ev.date, -1));
+            const afterEnd = addDays(ev.date, 27);
+            const complete = afterEnd <= lastDay;
+            const after = sum(ev.date, afterEnd);
+            const lastYear = sum(addDays(ev.date, -365), addDays(afterEnd, -365));
+            return `<tr><td>${ev.label}</td><td>${ev.date}</td><td>${fmt(before)}</td><td>${fmt(after)}${complete ? '' : ' (partial)'}</td>` +
+                `<td>${pctHtml(pct(after, before))}</td><td>${fmt(lastYear)}</td><td>${pctHtml(pct(after, lastYear))}</td></tr>`;
+        });
+        $('events-table').innerHTML = '<thead><tr><th>Event</th><th>Date</th><th>28d before</th><th>28d after</th><th>Change</th><th>Same 28d last year</th><th>YoY</th></tr></thead><tbody>' + rows.join('') + '</tbody>';
+    }
+
+    // ---- per-package table ----
+    let sortCol = 1, sortDir = -1;
+    function renderTable() {
+        const rows = pkgs.map(p => {
+            const l = sumRange(p.series, last30From, lastDay);
+            const pr = sumRange(p.series, prev30From, prev30To);
+            const y = sumRange(p.series, yoyFrom, yoyTo);
+            const start = S.npm.find(n => n.name === p.name).start;
+            return { name: p.name, color: p.color, vals: [p.name, l, pr, pct(l, pr), y, pct(l, y), sumRange(p.series, firstDay, lastDay), start] };
+        });
+        rows.sort((a, b) => {
+            const x = a.vals[sortCol], y = b.vals[sortCol];
+            if (x === y) return 0;
+            if (x === null) return 1;
+            if (y === null) return -1;
+            return (x < y ? -1 : 1) * sortDir;
+        });
+        const heads = ['Package', 'Last 30d', 'Prior 30d', 'Change', 'Same 30d last year', 'YoY', 'All time', 'First download'];
+        const th = heads.map((h, i) => `<th data-col="${i}">${h}${i === sortCol ? (sortDir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('');
+        const body = rows.map(r => `<tr><td><span class="swatch" style="background:${r.color}"></span> ` +
+            `<a href="https://www.npmjs.com/package/${r.name}" target="_blank" rel="noopener">${r.name}</a></td>` +
+            `<td>${fmt(r.vals[1])}</td><td>${fmt(r.vals[2])}</td><td>${pctHtml(r.vals[3])}</td>` +
+            `<td>${fmt(r.vals[4])}</td><td>${pctHtml(r.vals[5])}</td><td>${fmt(r.vals[6])}</td><td>${r.vals[7]}</td></tr>`).join('');
+        $('pkg-table').innerHTML = `<thead><tr>${th}</tr></thead><tbody>${body}</tbody>`;
+        $('pkg-table').querySelectorAll('th').forEach(el => el.onclick = () => {
+            const c = Number(el.dataset.col);
+            sortDir = c === sortCol ? -sortDir : (c === 0 ? 1 : -1);
+            sortCol = c;
+            renderTable();
+        });
+    }
+
+    function renderVscode() {
+        const ext = S.vscode.find(e => e.snapshots.length > 0);
+        if (!ext) return;
+        $('vscode-section').hidden = false;
+        new Chart($('vscode-chart'), {
+            type: 'line',
+            data: {
+                datasets: S.vscode.map((e, i) => ({
+                    label: e.extension,
+                    data: e.snapshots.map(([date, installs]) => ({ x: new Date(date + 'T00:00:00Z').getTime(), y: installs, date })),
+                    borderColor: PALETTE[i],
+                    backgroundColor: PALETTE[i],
+                    pointRadius: e.snapshots.length > 60 ? 0 : 3,
+                    tension: .1
+                }))
+            },
+            options: {
+                animation: false,
+                maintainAspectRatio: false,
+                parsing: false,
+                scales: {
+                    x: { type: 'linear', ticks: { callback: v => new Date(v).toISOString().slice(0, 7), maxTicksLimit: 12 } },
+                    y: { ticks: { callback: v => fmt(v) } }
+                },
+                plugins: {
+                    legend: { display: S.vscode.length > 1 },
+                    tooltip: { callbacks: { title: items => items[0].raw.date, label: item => `${fmt(item.raw.y)} installs` } }
+                }
+            }
+        });
+    }
+
+    function render() {
+        renderChart();
+        renderEvents();
+    }
+
+    ['interval', 'mode', 'scale', 'range', 'from', 'to'].forEach(id => $(id).addEventListener('change', render));
+    $('from').min = $('to').min = firstDay;
+    $('from').max = $('to').max = lastDay;
+    render();
+    renderTable();
+    renderVscode();
+})();
+</script>
+</body>
+</html>

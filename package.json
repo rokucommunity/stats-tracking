@@ -1,0 +1,16 @@
+{
+    "name": "stats-tracking",
+    "private": true,
+    "description": "Download stats tracking for RokuCommunity npm packages and VS Code extensions",
+    "type": "module",
+    "engines": {
+        "node": ">=20"
+    },
+    "scripts": {
+        "fetch": "node scripts/fetch.mjs",
+        "fetch:vscode": "node scripts/fetch-vscode.mjs",
+        "build": "node scripts/build-site.mjs",
+        "update": "npm run fetch && npm run fetch:vscode && npm run build",
+        "backfill:vscode": "node scripts/backfill-vscode-wayback.mjs"
+    }
+}

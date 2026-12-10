@@ -1,0 +1,13 @@
+{
+  "extension": "RokuCommunity.brightscript",
+  "snapshots": {
+    "2026-12-10": {
+      "installs": 62577,
+      "updateCount": 551334,
+      "downloadCount": 44905,
+      "ratingCount": 17,
+      "averageRating": 4.882,
+      "source": "marketplace-api"
+    }
+  }
+}

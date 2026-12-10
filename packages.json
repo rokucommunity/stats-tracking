@@ -1,0 +1,22 @@
+[
+    "brighterscript",
+    "roku-deploy",
+    "roku-debug",
+    "@rokucommunity/bslint",
+    "@rokucommunity/bslib",
+    "@rokucommunity/logger",
+    "@rokucommunity/promises",
+    "@rokucommunity/sgrouter",
+    "@rokucommunity/brs",
+    "rooibos-roku",
+    "ropm",
+    "brighterscript-formatter",
+    "roku-test-automation",
+    "roku-report-analyzer",
+    "bsc-plugin-auto-findnode",
+    "roku-requests",
+    "roku-promise",
+    "roku-smart-label",
+    "roku-image-fader",
+    "roku-animated-poster"
+]
