@@ -38,7 +38,11 @@ for (const extension of readJson('vscode-extensions.json')) {
     const { snapshots } = readJson(file);
     vscode.push({
         extension,
-        snapshots: Object.keys(snapshots).sort().map(date => [date, snapshots[date].installs, snapshots[date].source])
+        // [date, marketplace installs, source, marketplace updates, open vsx downloads]; later fields are null when unknown
+        snapshots: Object.keys(snapshots).sort().map(date => {
+            const s = snapshots[date];
+            return [date, s.installs, s.source, s.updateCount ?? null, s.openVsxDownloads ?? null];
+        })
     });
 }
 

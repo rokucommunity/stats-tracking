@@ -123,9 +123,19 @@
     </section>
 
     <section id="vscode-section" hidden>
-        <h2>VS Code extension installs (running total)</h2>
+        <h2>VS Code extension (running totals)</h2>
+        <div class="controls">
+            <label>Metric
+                <select id="vscode-metric">
+                    <option value="installs">Marketplace installs</option>
+                    <option value="updates">Marketplace updates</option>
+                    <option value="openvsx">Open VSX downloads</option>
+                </select>
+            </label>
+        </div>
         <div class="chart-wrap small"><canvas id="vscode-chart"></canvas></div>
-        <p class="note">The Marketplace only publishes a running total. Points before tracking began come from Wayback Machine captures of the extension page; after that there's one point per scheduled run.</p>
+        <p class="note" id="vscode-sparse" hidden>Only one data point so far; this chart fills in as the nightly job runs.</p>
+        <p class="note">Both stores only publish running totals. Marketplace installs before tracking began come from Wayback Machine captures of the extension page; everything else starts when tracking started, with one point per nightly run. Marketplace installs miss anyone on Cursor, Windsurf or VSCodium, who install from Open VSX instead.</p>
     </section>
 </main>
 
@@ -140,6 +150,12 @@
     const PALETTE = [
         '#6c2bd9', '#e0457b', '#f08c00', '#2f9e44', '#1c7ed6', '#ae3ec9', '#0ca678', '#f03e3e', '#5c7cfa', '#fab005',
         '#15aabf', '#d6336c', '#82c91e', '#7048e8', '#fd7e14', '#495057', '#e64980', '#20c997', '#4263eb', '#a61e4d'
+    ];
+    // index = position in each snapshot row (see scripts/build-site.mjs)
+    const VSCODE_METRICS = [
+        { index: 1, key: 'installs', card: 'VS Code Marketplace installs', label: 'Marketplace installs', note: 'unique installs from Microsoft\'s Marketplace' },
+        { index: 3, key: 'updates', card: 'VS Code Marketplace updates', label: 'Marketplace updates', note: 'update downloads; jumps after each release' },
+        { index: 4, key: 'openvsx', card: 'Open VSX downloads', label: 'Open VSX downloads', note: 'Cursor, Windsurf, VSCodium, etc. (includes updates)' }
     ];
     const fmt = n => n.toLocaleString('en-US');
     const pct = (a, b) => b > 0 ? (a - b) / b * 100 : null;
@@ -217,12 +233,18 @@
         ['npm downloads, all time', fmt(allTime), `since ${firstDay}`]
     ];
     for (const ext of S.vscode) {
-        const snaps = ext.snapshots;
-        if (snaps.length === 0) continue;
-        const [date, installs] = snaps[snaps.length - 1];
-        const yearAgo = snaps.filter(s => s[0] <= addDays(date, -365)).pop();
-        const delta = yearAgo ? `+${fmt(installs - yearAgo[1])} since ${yearAgo[0]}` : `as of ${date}`;
-        cards.push([`VS Code installs (${ext.extension})`, fmt(installs), delta]);
+        for (const metric of VSCODE_METRICS) {
+            const points = ext.snapshots.filter(s => s[metric.index] !== null);
+            if (points.length === 0) continue;
+            const latest = points[points.length - 1];
+            const value = latest[metric.index];
+            // compare with the snapshot closest to a year back, or else the oldest one we have
+            const base = points.filter(s => s[0] <= addDays(latest[0], -365)).pop() ?? points[0];
+            const delta = base !== latest
+                ? `+${fmt(value - base[metric.index])} since ${base[0]}`
+                : `tracking started ${latest[0]}`;
+            cards.push([metric.card, fmt(value), `${delta}<br>${metric.note}`]);
+        }
     }
     $('cards').innerHTML = cards.map(([l, v, d]) =>
         `<div class="card"><div class="label">${l}</div><div class="value">${v}</div><div class="delta">${d}</div></div>`).join('');
@@ -408,22 +430,29 @@
         });
     }
 
+    let vscodeChart;
     function renderVscode() {
         const ext = S.vscode.find(e => e.snapshots.length > 0);
         if (!ext) return;
         $('vscode-section').hidden = false;
-        new Chart($('vscode-chart'), {
+        const metric = VSCODE_METRICS.find(m => m.key === $('vscode-metric').value);
+        const datasets = S.vscode.map((e, i) => {
+            const points = e.snapshots.filter(s => s[metric.index] !== null);
+            return {
+                label: e.extension,
+                data: points.map(s => ({ x: new Date(s[0] + 'T00:00:00Z').getTime(), y: s[metric.index], date: s[0] })),
+                borderColor: PALETTE[i],
+                backgroundColor: PALETTE[i],
+                pointRadius: points.length > 60 ? 0 : 3,
+                tension: .1
+            };
+        });
+        const pointCount = datasets.reduce((n, d) => n + d.data.length, 0);
+        $('vscode-sparse').hidden = pointCount > 1;
+        if (vscodeChart) vscodeChart.destroy();
+        vscodeChart = new Chart($('vscode-chart'), {
             type: 'line',
-            data: {
-                datasets: S.vscode.map((e, i) => ({
-                    label: e.extension,
-                    data: e.snapshots.map(([date, installs]) => ({ x: new Date(date + 'T00:00:00Z').getTime(), y: installs, date })),
-                    borderColor: PALETTE[i],
-                    backgroundColor: PALETTE[i],
-                    pointRadius: e.snapshots.length > 60 ? 0 : 3,
-                    tension: .1
-                }))
-            },
+            data: { datasets },
             options: {
                 animation: false,
                 maintainAspectRatio: false,
@@ -434,7 +463,7 @@
                 },
                 plugins: {
                     legend: { display: S.vscode.length > 1 },
-                    tooltip: { callbacks: { title: items => items[0].raw.date, label: item => `${fmt(item.raw.y)} installs` } }
+                    tooltip: { callbacks: { title: items => items[0].raw.date, label: item => `${fmt(item.raw.y)} ${metric.label.toLowerCase()}` } }
                 }
             }
         });
@@ -446,6 +475,7 @@
     }
 
     ['interval', 'mode', 'scale', 'range', 'from', 'to'].forEach(id => $(id).addEventListener('change', render));
+    $('vscode-metric').addEventListener('change', renderVscode);
     $('from').min = $('to').min = firstDay;
     $('from').max = $('to').max = lastDay;
     render();

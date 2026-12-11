@@ -1,5 +1,6 @@
-// Records today's install totals for every extension in vscode-extensions.json, using the public Marketplace API.
-// The Marketplace only reports running totals (no history), so history builds up one snapshot per run.
+// Records today's totals for every extension in vscode-extensions.json: installs and updates from the public
+// Marketplace API, plus downloads from Open VSX. Both only report running totals (no history), so history builds
+// up one snapshot per run.
 //
 // Usage: node scripts/fetch-vscode.mjs
 import { loadExtensions, loadSnapshots, saveSnapshots } from './vscode-common.mjs';
@@ -25,6 +26,7 @@ for (const extensionId of loadExtensions()) {
         throw new Error(`Marketplace returned no extension for ${extensionId}`);
     }
     const stats = Object.fromEntries(ext.statistics.map(s => [s.statisticName, s.value]));
+    const openVsxDownloads = await getOpenVsxDownloads(extensionId);
 
     const data = loadSnapshots(extensionId);
     data.snapshots[today] = {
@@ -33,8 +35,26 @@ for (const extensionId of loadExtensions()) {
         downloadCount: Math.round(stats.downloadCount ?? 0),
         ratingCount: Math.round(stats.ratingcount ?? 0),
         averageRating: Number((stats.averagerating ?? 0).toFixed(3)),
+        openVsxDownloads,
         source: 'marketplace-api'
     };
     saveSnapshots(data);
-    console.log(`[${extensionId}] ${today}: ${data.snapshots[today].installs} installs`);
+    const s = data.snapshots[today];
+    console.log(`[${extensionId}] ${today}: ${s.installs} Marketplace installs, ${s.updateCount} updates, ${s.openVsxDownloads ?? 'n/a'} Open VSX downloads`);
+}
+
+/**
+ * Open VSX is the registry Cursor, Windsurf, VSCodium and other VS Code forks install from, so its users never
+ * show up in the Marketplace's numbers. It reports one running download total (which includes updates).
+ */
+async function getOpenVsxDownloads(extensionId) {
+    const [namespace, name] = extensionId.split('.');
+    const res = await fetch(`https://open-vsx.org/api/${namespace}/${name}`, { headers: { 'user-agent': 'rokucommunity-stats-tracking' } });
+    if (res.status === 404) {
+        return undefined;
+    }
+    if (!res.ok) {
+        throw new Error(`${res.status} ${res.statusText} from Open VSX for ${extensionId}`);
+    }
+    return (await res.json()).downloadCount;
 }
