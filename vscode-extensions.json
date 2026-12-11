@@ -1,3 +1,6 @@
 [
-    "RokuCommunity.brightscript"
+    {
+        "id": "RokuCommunity.brightscript",
+        "formerIds": ["celsoaf.brightscript"]
+    }
 ]

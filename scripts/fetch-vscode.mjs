@@ -7,7 +7,7 @@ import { loadExtensions, loadSnapshots, saveSnapshots } from './vscode-common.mj
 
 const today = new Date().toISOString().slice(0, 10);
 
-for (const extensionId of loadExtensions()) {
+for (const { id: extensionId } of loadExtensions()) {
     const res = await fetch('https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery', {
         method: 'POST',
         headers: {

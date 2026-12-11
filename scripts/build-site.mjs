@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadExtensions } from './vscode-common.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
@@ -30,7 +31,7 @@ for (const name of readJson('packages.json')) {
 }
 
 const vscode = [];
-for (const extension of readJson('vscode-extensions.json')) {
+for (const { id: extension } of loadExtensions()) {
     const file = `data/vscode/${extension}.json`;
     if (!fs.existsSync(path.join(root, file))) {
         continue;

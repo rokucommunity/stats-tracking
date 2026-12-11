@@ -1,6 +1,14 @@
 {
   "extension": "RokuCommunity.brightscript",
   "snapshots": {
+    "2018-11-19": {
+      "installs": 2317,
+      "source": "wayback"
+    },
+    "2020-09-23": {
+      "installs": 7218,
+      "source": "wayback"
+    },
     "2020-11-29": {
       "installs": 7957,
       "source": "wayback"
@@ -119,7 +127,7 @@
     },
     "2026-12-11": {
       "installs": 62592,
-      "updateCount": 551344,
+      "updateCount": 551346,
       "downloadCount": 44906,
       "ratingCount": 17,
       "averageRating": 4.882,

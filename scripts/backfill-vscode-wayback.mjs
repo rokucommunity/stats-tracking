@@ -7,15 +7,21 @@ import https from 'node:https';
 import zlib from 'node:zlib';
 import { loadExtensions, loadSnapshots, saveSnapshots } from './vscode-common.mjs';
 
-for (const extensionId of loadExtensions()) {
-    const pageUrl = `marketplace.visualstudio.com/items?itemName=${extensionId}`;
-    // one capture per day at most
-    const cdxUrl = `http://web.archive.org/cdx/search/cdx?url=${encodeURIComponent(pageUrl)}&output=json&filter=statuscode:200&collapse=timestamp:8&fl=timestamp`;
-    const rows = await (await plainGet(cdxUrl)).json();
-    const timestamps = rows.slice(1).map(r => r[0]);
-    console.log(`[${extensionId}] ${timestamps.length} archived captures`);
+for (const { id: extensionId, formerIds } of loadExtensions()) {
+    // captures of the page under any id the extension has had; the install counter carries across publishers
+    const captures = [];
+    for (const pageId of [extensionId, ...formerIds]) {
+        const url = `marketplace.visualstudio.com/items?itemName=${pageId}`;
+        // one capture per day at most
+        const cdxUrl = `http://web.archive.org/cdx/search/cdx?url=${encodeURIComponent(url)}&output=json&filter=statuscode:200&collapse=timestamp:8&fl=timestamp`;
+        const rows = await (await plainGet(cdxUrl)).json();
+        console.log(`[${extensionId}] ${rows.length - 1} archived captures of ${pageId}`);
+        for (const [ts] of rows.slice(1)) {
+            captures.push({ ts, pageUrl: url });
+        }
+    }
 
-    for (const ts of timestamps) {
+    for (const { ts, pageUrl } of captures) {
         const date = `${ts.slice(0, 4)}-${ts.slice(4, 6)}-${ts.slice(6, 8)}`;
         if (loadSnapshots(extensionId).snapshots[date]) {
             continue;

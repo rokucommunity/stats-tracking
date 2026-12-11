@@ -32,7 +32,7 @@ To trigger the nightly job by hand: **Actions → Update stats → Run workflow*
 | File | Contents |
 |---|---|
 | [packages.json](packages.json) | npm packages to track. Add a name here and the next run backfills its whole history. |
-| [vscode-extensions.json](vscode-extensions.json) | VS Code Marketplace extension ids to snapshot. |
+| [vscode-extensions.json](vscode-extensions.json) | VS Code extension ids to snapshot (Marketplace + Open VSX). `formerIds` lists ids the extension was published under before, so the Wayback backfill can find older captures. |
 | [events.json](events.json) | Dates to mark on the chart, e.g. `[{ "date": "YYYY-MM-DD", "label": "Dev Summit 2026" }]`. The site also compares the 28 days before and after each event. |
 | `data/downloads/*.json` | Daily npm downloads per package (scoped names use `__` for `/`). |
 | `data/vscode/*.json` | VS Code install totals, one snapshot per day. |

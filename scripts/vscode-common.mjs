@@ -5,8 +5,14 @@ import { fileURLToPath } from 'node:url';
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const vscodeDataDir = path.join(root, 'data', 'vscode');
 
+/**
+ * Entries in vscode-extensions.json are either an id string or { id, formerIds }, where formerIds are ids the
+ * extension was published under before (the install counter carries over when a listing moves publishers).
+ * @returns {{ id: string, formerIds: string[] }[]}
+ */
 export function loadExtensions() {
-    return JSON.parse(fs.readFileSync(path.join(root, 'vscode-extensions.json'), 'utf8'));
+    return JSON.parse(fs.readFileSync(path.join(root, 'vscode-extensions.json'), 'utf8'))
+        .map(e => typeof e === 'string' ? { id: e, formerIds: [] } : { id: e.id, formerIds: e.formerIds ?? [] });
 }
 
 export function loadSnapshots(extensionId) {
